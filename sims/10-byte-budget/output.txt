@@ -14,3 +14,17 @@ byte budget 559 bytes: mean days between payouts for a 0.1% miner, by its own sc
   everyone on taproot                            equal-prize     4       9     13     451      451             559     1.000
   'paid/fair' compares sample payouts with work for 43-byte tail miners or the full tail if none.
   20,000 simulated blocks per row. The run checks the byte limit, payout sum and recipient count on every draw.
+
+Sum of per-miner variances per block, reduction vs cap 13, and chance of no S19 payout in 365 days by script
+  script mix                                            rule   variance   reduction   P2WPKH  taproot
+  count cap 13, any mix                          equal-prize   0.032514          0%    92.6%    92.6%
+  everyone on P2WPKH                                per-byte   0.018946         42%    88.7%    92.1%
+  everyone on P2WPKH                             equal-prize   0.018946         42%    88.7%    89.5%
+  top 10 on 43-byte multisig, rest P2WPKH           per-byte   0.026282         19%    90.4%    92.9%
+  top 10 on 43-byte multisig, rest P2WPKH        equal-prize   0.025607         21%    91.0%    91.0%
+  30% of miners on taproot, rest P2WPKH             per-byte   0.026366         19%    90.1%    92.8%
+  30% of miners on taproot, rest P2WPKH          equal-prize   0.025607         21%    91.0%    91.0%
+  60% P2WPKH, 15% P2SH, 10% P2PKH, 15% taproot      per-byte   0.021152         35%    88.9%    91.8%
+  60% P2WPKH, 15% P2SH, 10% P2PKH, 15% taproot   equal-prize   0.020824         36%    89.5%    89.5%
+  everyone on taproot                               per-byte   0.032514          0%    90.2%    92.6%
+  everyone on taproot                            equal-prize   0.032514          0%    92.6%    92.6%
