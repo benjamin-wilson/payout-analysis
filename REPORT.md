@@ -500,7 +500,7 @@ Option 2 with the adaptive split, mean days between payouts and the chance of no
 
 **How large a cap single machines need.** With 1,000 miners and the recommended rule, every miner has at least an even chance of a payout within a year from a cap of about 85. One S19 is paid about once a year at 85, 1.3 times at 100, 4 times at 250 and 12.5 times at 500 ([02][02], [14][14]).
 
-**Count or bytes.** A count has to assume the largest script. Spending a byte budget instead cuts a P2WPKH miner's wait by about 29% with a realistic mix of address types (320 days against 451 for a miner with 0.1% of the pool), stays unbiased and never exceeded the budget in simulation. It is more consensus code, and a miner paid exactly bears none of the cost of its own large script ([10][10]).
+**Count or bytes.** With the four-script mix in [simulation 10][10], 559 payout bytes fit 17 recipients on every draw. For a P2WPKH miner with 0.1% of the pool, the estimated wait falls from 451 days at the count cap of 13 to 296 days with per-byte prizes or 313 days with equal prizes. Both variants conserve the reward on each draw. They require more consensus code, and a miner paid exactly still receives the same amount regardless of script size.
 
 **Raising the cap later.** Letting each finder pick is option 4, with the costs listed above ([06][06]). Moving one consensus cap by signalling avoids those costs but cuts off old builds when it changes. *The signalling path was not simulated.*
 

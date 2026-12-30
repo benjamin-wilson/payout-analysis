@@ -1,44 +1,45 @@
 # 10 · Count cap or byte budget?
 
-**Question.** The firmware limit is in bytes and payout scripts range from 31 bytes (P2WPKH) to 43 (P2TR, P2WSH). Is it worth making the rule spend a byte budget instead of counting outputs?
+Thirteen 43-byte outputs take 559 bytes. How many distinct payouts can every block include if the rule uses the actual output sizes? We compare two rules on the synthetic 1,000-miner mainnet population, keeping the same 559 bytes for miner outputs.
 
-**Method.** A count cap of 13 taproot-size outputs is 559 bytes. This compares that count cap with a 559-byte budget under several mixes of script types, on the synthetic 1,000-miner mainnet population, 20,000 simulated blocks per row.
+## Choose the count before the draw
 
-The byte-budget rule ("per-byte"):
+For a proposed count `K`, give each miner an interval of length `p_i` proportional to work divided by output size (per-byte), or just work (equal-prize). Cap lengths at one and redistribute the remaining slots until the lengths sum to `K`. Miners at one receive their exact work share. Everyone else enters the raffle for the remaining `M` slots.
 
-1. Pay a miner exactly while its weight ÷ output size exceeds remaining weight ÷ remaining bytes.
-2. Raffle the remaining bytes. A miner wins with probability proportional to weight ÷ size and is then paid in proportion to its output size, so its expected payout is still its weight.
-3. Draw the winners in (output size, hash(seed ‖ address)) order with one evenly spaced draw, and reserve the difference between the largest and smallest tail script. That keeps the bytes used at or under the budget in every block.
+Order the raffle intervals by decreasing output size, shuffling ties. Take the intervals containing `u, u+1, …, u+M−1`, with `0 ≤ u < 1`. Each can win at most once. A prefix of length `L` contains at most `ceil(L)` points. Offset zero attains every prefix maximum together, including at all size boundaries. This gives the largest possible byte total. Each length increases with `K` until capped, so we can binary search for the largest count that always fits this draw.
 
-"Equal-prize" is the same budget with one prize for every script type.
+## Pay exactly one reward
 
-**Run.** `python3 run.py > output.txt` (about 20 seconds). Code: [run.py](run.py); the rule is `byte_rule()` in [../../lib/payout_model.py](../../lib/payout_model.py). Results: [output.txt](output.txt).
+With a uniform offset, paying each winner `v_i = w_i / p_i` gives the right average but a varying total when prizes differ. Scaling every draw to the available reward alone changes the averages.
 
-## Result: mean days between payouts for a miner with 0.1% of the pool (1 PH/s)
+Instead, choose a point uniformly in the tail's work, map it linearly into the corresponding interval, and take its fractional part as `u`. Let `T` be total tail work and `S(u)` the sum of `v_i` over that draw's winners. Each winning interval contributes density `v_i / T`, so the offset has density `S(u) / T`. Pay each winner `T × v_i / S(u)`. The payments sum to `T` and multiplying by the density gives `v_i`. Integrating over the offsets where miner `i` wins gives `p_i × v_i = w_i`. Equal prizes give a uniform offset.
 
-| Rule and script mix | Miner on P2WPKH | Miner on taproot |
-|---|---|---|
-| Count cap 13, any mix | 451 | 451 |
-| Byte budget, everyone on P2WPKH | 290 | n/a |
-| Byte budget, 60% P2WPKH / 15% P2SH / 10% P2PKH / 15% taproot | 320 | 444 |
-| Byte budget, 30% of miners on taproot | 333 | 462 |
-| Byte budget, top 10 miners on 43-byte multisig | 343 | 476 |
-| Byte budget, everyone on taproot | n/a | 451 |
+## Results
 
-Every row was unbiased (paid ÷ fair share between 0.995 and 1.000 for miners on 43-byte scripts) and no block used more than 559 bytes.
+The table uses per-byte prizes. The last two columns estimate days between payouts for a miner with 0.1% of the pool. The count is for the original population. As in `miner_stats`, each wait estimate replaces the smallest miner with the example miner and recomputes the rule. The miner's script can change the count.
 
-## What it shows
+| Script mix | Recipients | P2WPKH days | Taproot days |
+|---|---:|---:|---:|
+| Count cap, any mix | 13 | 451 | 451 |
+| All P2WPKH | 18 | 290 | 421 |
+| Top 10 on 43-byte multisig, rest P2WPKH | 15 | 343 | 472 |
+| 30% taproot, rest P2WPKH | 15 | 334 | 462 |
+| 60% P2WPKH, 15% P2SH, 10% P2PKH, 15% taproot | 17 | 296 | 408 |
+| All taproot | 13 | 336 | 451 |
 
-- A count cap must assume the largest script for every output, so it wastes room whenever miners use smaller scripts. With a realistic mix, the byte budget cuts a P2WPKH miner's wait by about 29% (320 days against 451).
-- With the per-byte rule a miner on a larger script is paid less often and more each time: 39% larger payouts, 28% less often. That gives miners a reason to choose the small script without forcing them to.
-- Large scripts still cost other miners. A miner paid exactly bears none of the cost of its own 43-byte output: with the ten largest miners on multisig a small P2WPKH miner waits 343 days instead of 290.
-- When every address is P2WPKH the byte rule is the count rule with K = budget ÷ 31.
+In the four-script mix, equal prizes also pay 17 miners and give an estimated 313 days for either script. Per-byte prizes favor shorter waits for smaller outputs. A miner paid exactly still shares the cost of its output with the rest of the pool.
 
-## Caveats
+## Checks and limits
 
-- This is more consensus code than a count: sizes, a per-byte comparison, a size-ordered draw.
-- Use integer arithmetic. A floating-point floor silently dropped one slot in an early version of this script.
-- The budget must be a consensus constant. If it varied with the template's merkle depth, the finder would be choosing the cap (see [06](../06-dynamic-cap/README.md)).
-- Splitting was not re-simulated for the byte rule. The win probability is still proportional to weight, so the argument of [04](../04-splitting/README.md) should carry over.
+- [run.py](run.py) checks bytes, recipient count and total reward for every draw, 20,000 blocks per row. [Full results](output.txt) include both rules. Per-byte wait estimates average the offset density over 4,096 points in the example miner's interval with random tie order.
+- [The model](../../lib/payout_model.py) uses exact fractions to plan the count and floating-point reward shares to simulate draws. A consensus implementation would need integer arithmetic and satoshi rounding. Address splitting has not been retested for this rule.
+- The budget is fixed before the draw. Letting a finder choose between budgets raises the [selection problem](../06-dynamic-cap/README.md). See [09](../09-firmware-caps/README.md) for the firmware assumptions.
+
+Run in this directory with Python and NumPy.
+
+```sh
+python3 test_byte_budget.py
+python3 run.py > output.txt
+```
 
 Back to the [report](../../REPORT.md).
